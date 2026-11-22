@@ -19,43 +19,6 @@ This repository is a derivative work based on the original [mpvKt project](https
 - Sleep timer, Speed presets
 - Smoother PiP
 
-### v0.1.13
-- Renamed the `smb` packages and shared classes to `remote` (`network/remote`, `ui/remote`) since they now cover SMB, FTP, SFTP, and WebDAV rather than SMB alone; generic types such as the profile, runtime, and entry were renamed accordingly, while SMB-specific classes kept their names
-- Renamed the string resources (`strings_smb.xml` to `strings_remote.xml`, `smb_` keys to `remote_`) across all locales and aligned their translations, and updated the Gradle BuildConfig fields, ProGuard rules, and the thumbnail cache directory to match
-- Left every persisted identifier value unchanged (SharedPreferences names, keystore aliases, Intent extras, and serialized field names), so existing saved connection profiles stay intact and decryptable after the upgrade
-
-### v0.1.12
-- Auto-load all external subtitles (`.srt`, `.vtt`, `.ass`, `.ssa`, `.sub`) when a directory contains a single video, in both the local and remote browsers as well as videos opened from external apps; the first subtitle is selected automatically
-- Playlist controls group in the player: previous/next track and a loop-mode toggle (single-file vs. playlist repeat), with its position configurable to left, center, or right
-- Video thumbnails in the remote browser, backed by on-disk caching
-- More reliable media display names: query/fragment stripping and percent-encoding decoding
-- Dedicated task affinity for the player so Back returns to the calling app when a video is opened externally
-- Playlist drawer now opens scrolled to the currently playing item
-
-### v0.1.11
-- Natural sorting for file and folder names in the player and remote browser
-- Enhanced remote directory sorting
-
-### v0.1.10
-- Renamed the app to "mpvKt Next"
-- Enhanced SMB authentication with progress reporting and MD4/NTLM support
-- Improved SMB authentication error handling
-- Refactored the remote profile editing screen with better state management
-- Scroll position restoration when browsing remote directories
-- Enhanced ProGuard rules
-
-### v0.1.9
-- Refactored PlayerViewModel and removed custom button functionality
-- Added project attribution and license information (About screen, NOTICE)
-
-### v0.1.8
-- Upgrade mpv-lib from 0.1.9 to 0.1.12
-
-### v0.1.7
-- Browse and stream videos from SMB network shares with securely saved connection profiles
-- Load external subtitles directly from SMB shares
-- Sort and navigate folder playlists in the player, with optional playlist repeat
-
 ## Showcase
 
 <img src="/fastlane/metadata/android/en-US/images/phoneScreenshots/1_en-US.png" width="24%" /> <img src="/fastlane/metadata/android/en-US/images/phoneScreenshots/2_en-US.png" width="24%" /> <img src="/fastlane/metadata/android/en-US/images/phoneScreenshots/3_en-US.png" width="24%"> <img src="/fastlane/metadata/android/en-US/images/phoneScreenshots/4_en-US.png" width="24%" />
