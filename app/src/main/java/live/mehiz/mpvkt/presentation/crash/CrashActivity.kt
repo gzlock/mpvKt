@@ -64,6 +64,7 @@ import live.mehiz.mpvkt.MainActivity
 import live.mehiz.mpvkt.R
 import live.mehiz.mpvkt.preferences.AppearancePreferences
 import live.mehiz.mpvkt.preferences.preference.collectAsState
+import live.mehiz.mpvkt.ui.player.MpvLogRecorder
 import live.mehiz.mpvkt.ui.theme.DarkMode
 import live.mehiz.mpvkt.ui.theme.MpvKtTheme
 import live.mehiz.mpvkt.ui.theme.spacing
@@ -76,12 +77,14 @@ class CrashActivity : ComponentActivity() {
 
   private val clipboardManager by lazy { getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager }
   private lateinit var logcat: String
+  private var mpvLog: String = ""
   private val appearancePreferences: AppearancePreferences by inject()
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     lifecycle.coroutineScope.launch {
       logcat = collectLogcat()
+      mpvLog = collectMpvLog(applicationContext)
     }
     setContent {
       val dark by appearancePreferences.darkMode.collectAsState()
@@ -104,12 +107,13 @@ class CrashActivity : ComponentActivity() {
       exceptionString: String? = null,
       logcat: String,
       activity: Activity,
+      mpvLog: String? = null,
     ) {
       withContext(NonCancellable) {
         val file = File(activity.cacheDir, "mpvKt_logs.txt")
         if (file.exists()) file.delete()
         file.createNewFile()
-        file.appendText(concatLogs(deviceInfo, exceptionString, logcat))
+        file.appendText(concatLogs(deviceInfo, exceptionString, logcat, mpvLog))
         val uri = FileProvider.getUriForFile(activity, BuildConfig.APPLICATION_ID + ".provider", file)
         val intent = Intent(Intent.ACTION_SEND)
         intent.putExtra(Intent.EXTRA_STREAM, uri)
@@ -126,6 +130,7 @@ class CrashActivity : ComponentActivity() {
       deviceInfo: String,
       crashLogs: String? = null,
       logcat: String,
+      mpvLog: String? = null,
     ): String {
       return StringBuilder().apply {
         appendLine(deviceInfo)
@@ -135,9 +140,18 @@ class CrashActivity : ComponentActivity() {
           appendLine(crashLogs)
           appendLine()
         }
+        appendLine("MPV log:")
+        appendLine(mpvLog.orEmpty().ifBlank { "(empty)" })
+        appendLine()
         appendLine("Logcat:")
         appendLine(logcat)
       }.toString()
+    }
+
+    fun collectMpvLog(context: Context): String {
+      MpvLogRecorder.flush()
+      val file = File(context.filesDir, MpvLogRecorder.LOG_FILE_NAME)
+      return runCatching { if (file.exists()) file.readText() else "" }.getOrDefault("")
     }
 
     fun collectLogcat(): String {
@@ -197,7 +211,7 @@ class CrashActivity : ComponentActivity() {
             Button(
               onClick = {
                 scope.launch(Dispatchers.IO) {
-                  shareLogs(collectDeviceInfo(), exceptionString, logcat, this@CrashActivity)
+                  shareLogs(collectDeviceInfo(), exceptionString, logcat, this@CrashActivity, mpvLog)
                 }
               },
               modifier = Modifier.weight(1f),
@@ -207,7 +221,7 @@ class CrashActivity : ComponentActivity() {
                 clipboardManager.setPrimaryClip(
                   ClipData.newPlainText(
                     null,
-                    concatLogs(collectDeviceInfo(), exceptionString, logcat),
+                    concatLogs(collectDeviceInfo(), exceptionString, logcat, mpvLog),
                   ),
                 )
               },
@@ -254,6 +268,11 @@ class CrashActivity : ComponentActivity() {
           style = MaterialTheme.typography.headlineSmall,
         )
         LogsContainer(exceptionString)
+        Text(
+          "MPV log:",
+          style = MaterialTheme.typography.headlineSmall,
+        )
+        LogsContainer(mpvLog.ifBlank { "(empty)" })
         Text(
           "Logcat:",
           style = MaterialTheme.typography.headlineSmall,

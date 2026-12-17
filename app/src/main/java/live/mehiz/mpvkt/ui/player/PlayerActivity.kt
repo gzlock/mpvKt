@@ -20,6 +20,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.util.Log
 import android.util.Rational
@@ -35,7 +36,6 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.core.content.IntentCompat
 import androidx.core.net.toUri
-import androidx.core.text.isDigitsOnly
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -176,6 +176,8 @@ class PlayerActivity : AppCompatActivity() {
     if (isFinishing) MPVLib.command("stop")
     MPVLib.removeObserver(playerObserver)
     player.destroy()
+    MPVLib.removeLogObserver(MpvLogRecorder)
+    MpvLogRecorder.stop()
     remoteRuntime.closePlayback()
 
     super.onDestroy()
@@ -397,6 +399,9 @@ class PlayerActivity : AppCompatActivity() {
   private fun setupMPV() {
     copyMPVAssets()
     MPVLib.attachInstance(player.mpv)
+    // 在 initialize 之前挂上日志监听，才能把 mpv 初始化阶段的输出也写入 mpv.log
+    MpvLogRecorder.start(this)
+    MPVLib.addLogObserver(MpvLogRecorder)
     player.initialize(filesDir.path, cacheDir.path)
     MPVLib.addObserver(playerObserver)
   }
@@ -621,8 +626,16 @@ class PlayerActivity : AppCompatActivity() {
           ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
       }.getOrNull()
       mediaDisplayName(displayName)?.let { return it }
+      // SAF document uri 形如 .../document/primary%3AMovies%2Ffoo.mp4，document id 末尾就是真实文件名；
+      // 而 MediaStore 的纯数字 id（.../video/media/142）不是文件名，交给后面的逻辑丢弃。
+      val documentName = runCatching { DocumentsContract.getDocumentId(contentUri) }
+        .getOrNull()
+        ?.substringAfterLast('/')
+        ?.substringAfterLast(':')
+        ?.takeUnless { name -> name.isBlank() || name.all { it.isDigit() } }
+      documentName?.let { return it }
     }
-    mediaDisplayName(rawSourceOf(intent))?.let { return it }
+    mediaDisplayName(rawSourceOf(intent))?.takeUnless { name -> name.all { it.isDigit() } }?.let { return it }
     return uri?.lastPathSegment?.substringAfterLast("/") ?: uri?.path ?: ""
   }
 
@@ -700,19 +713,13 @@ class PlayerActivity : AppCompatActivity() {
         }
         val restorePosition = restorePositionOnNextFileLoaded
         restorePositionOnNextFileLoaded = false
+        val currentSource = playlistUrls.getOrNull(playlistPosition)
         fileName = playlistTitles.getOrNull(playlistPosition) ?: getFileName(intent)
         viewModel.setPlaylistPosition(playlistPosition)
         setIntentExtras(intent.extras)
-        loadAutoSubtitles(playlistUrls.getOrNull(playlistPosition))
+        loadAutoSubtitles(currentSource)
         if (!restorePosition) MPVLib.setPropertyInt("time-pos", 0)
-        if (remoteProfileId != null) {
-          // SMB streams use an internal proxy URL, whose generated id is not a useful title.
-          MPVLib.setPropertyString("force-media-title", fileName)
-        }
-        val mediaTitle = MPVLib.getPropertyString("media-title")
-        if (mediaTitle.isNullOrBlank() || mediaTitle.isDigitsOnly()) {
-          MPVLib.setPropertyString("media-title", fileName)
-        }
+        applyMediaTitle(currentSource)
         lifecycleScope.launch(Dispatchers.IO) {
           loadVideoPlaybackState(fileName, restorePosition)
         }
@@ -722,6 +729,27 @@ class PlayerActivity : AppCompatActivity() {
 
       MPVLib.mpvEventId.MPV_EVENT_PLAYBACK_RESTART -> player.isExiting = false
     }
+  }
+
+  /**
+   * 左上角标题读取的是 mpv 的 `media-title`，但该属性只读（`setPropertyString` 无效），
+   * 真正可写的是 `force-media-title`。本地文件若内嵌了 title 元数据，或经 `fd://<n>` 打开时
+   * mpv 退回的 filename 只是 fd 数字，标题就会显示成元数据/数字而非真实文件名；这里统一强制为文件名。
+   * SMB 等远程代理流的 URL 是内部生成的，也使用文件名。外部 intent 显式传入的 title 优先级更高，
+   * 已由 [setIntentExtras] 处理。
+   */
+  private fun applyMediaTitle(source: String?) {
+    if (fileName.isBlank()) return
+    if (!intent.extras?.getString("title").isNullOrEmpty()) return
+    if (remoteProfileId != null || isLocalSource(source)) {
+      MPVLib.setPropertyString("force-media-title", fileName)
+    }
+  }
+
+  /** 普通文件路径和 content:// 解析出的 fd:// 属于本地文件；网络流保留 mpv 自己的标题。 */
+  private fun isLocalSource(source: String?): Boolean {
+    if (source.isNullOrBlank()) return false
+    return !source.contains("://") || source.startsWith("fd://")
   }
 
   private fun saveVideoPlaybackState(mediaTitle: String) {

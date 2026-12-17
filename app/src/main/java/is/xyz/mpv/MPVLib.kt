@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 object MPVLib {
   private var instance: MPV? = null
   private val observers = linkedSetOf<EventObserver>()
+  private val logObservers = linkedSetOf<LogObserver>()
 
   private val current: MPV
     get() = instance ?: error("MPV has not been initialized")
@@ -19,36 +20,39 @@ object MPVLib {
   fun attachInstance(mpv: MPV) {
     synchronized(observers) {
       if (instance === mpv) return
-      instance?.let { previous -> observers.forEach(previous::removeObserver) }
+      instance?.let { previous ->
+        observers.forEach(previous::removeObserver)
+        logObservers.forEach(previous::removeLogObserver)
+      }
       instance = mpv
       observers.forEach(mpv::addObserver)
+      logObservers.forEach(mpv::addLogObserver)
     }
   }
 
-  fun create(appctx: android.content.Context) = current.create(appctx)
-  fun init() = current.init()
-  fun destroy() = current.destroy()
-  fun attachSurface(surface: Surface) = current.attachSurface(surface)
-  fun detachSurface() = current.detachSurface()
-  fun command(vararg cmd: String) = current.command(*cmd)
+  // 0.2.x 的 MPV 在构造时即完成 nativeCreate/nativeInit，不再提供无参构造与 create/init/destroy。
+  // 各 setter/command 在 0.2.x 返回 Int 错误码；门面保持旧的 Unit 返回语义，避免属性 setter 等表达式体调用点失配。
+  fun attachSurface(surface: Surface) { current.attachSurface(surface) }
+  fun detachSurface() { current.detachSurface() }
+  fun command(vararg cmd: String) { current.command(*cmd) }
   fun commandNode(vararg cmd: String): MPVNode? = current.commandNode(*cmd)
   fun setOptionString(name: String, value: String): Int = current.setOptionString(name, value)
   fun grabThumbnail(dimension: Int): Bitmap? = current.grabThumbnail(dimension)
   fun getPropertyInt(property: String): Int? = current.getPropertyInt(property)
-  fun setPropertyInt(property: String, value: Int) = current.setPropertyInt(property, value)
+  fun setPropertyInt(property: String, value: Int) { current.setPropertyInt(property, value) }
   fun getPropertyDouble(property: String): Double? = current.getPropertyDouble(property)
-  fun setPropertyDouble(property: String, value: Double) = current.setPropertyDouble(property, value)
+  fun setPropertyDouble(property: String, value: Double) { current.setPropertyDouble(property, value) }
   fun getPropertyBoolean(property: String): Boolean? = current.getPropertyBoolean(property)
-  fun setPropertyBoolean(property: String, value: Boolean) = current.setPropertyBoolean(property, value)
+  fun setPropertyBoolean(property: String, value: Boolean) { current.setPropertyBoolean(property, value) }
   fun getPropertyString(property: String): String? = current.getPropertyString(property)
-  fun setPropertyString(property: String, value: String) = current.setPropertyString(property, value)
+  fun setPropertyString(property: String, value: String) { current.setPropertyString(property, value) }
   fun getPropertyNode(property: String): MPVNode? = current.getPropertyNode(property)
-  fun setPropertyNode(property: String, node: MPVNode) = current.setPropertyNode(property, node)
+  fun setPropertyNode(property: String, node: MPVNode) { current.setPropertyNode(property, node) }
   fun getPropertyFloat(property: String): Float? = current.getPropertyFloat(property)
-  fun setPropertyFloat(property: String, value: Float) = current.setPropertyFloat(property, value)
+  fun setPropertyFloat(property: String, value: Float) { current.setPropertyFloat(property, value) }
   fun getPropertyLong(property: String): Long? = current.getPropertyLong(property)
-  fun setPropertyLong(property: String, value: Long) = current.setPropertyLong(property, value)
-  fun observeProperty(property: String, format: Int) = current.observeProperty(property, format)
+  fun setPropertyLong(property: String, value: Long) { current.setPropertyLong(property, value) }
+  fun observeProperty(property: String, format: Int) { current.observeProperty(property, format) }
 
   val propInt = PropertyAccessor { current.propFlow<Int>(it) }
   val propBoolean = PropertyAccessor { current.propFlow<Boolean>(it) }
@@ -75,6 +79,20 @@ object MPVLib {
   }
 
   interface EventObserver : MPV.EventObserver
+
+  fun addLogObserver(observer: LogObserver) {
+    synchronized(logObservers) {
+      if (logObservers.add(observer)) instance?.addLogObserver(observer)
+    }
+  }
+
+  fun removeLogObserver(observer: LogObserver) {
+    synchronized(logObservers) {
+      if (logObservers.remove(observer)) instance?.removeLogObserver(observer)
+    }
+  }
+
+  interface LogObserver : MPV.LogObserver
 
   object mpvFormat {
     const val MPV_FORMAT_NONE = 0

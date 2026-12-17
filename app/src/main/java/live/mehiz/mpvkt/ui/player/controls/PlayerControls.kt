@@ -610,10 +610,10 @@ fun PlayerControls(
         ) {
           PlaylistControlsGroup(
             playlistSize = playlist.size,
-            playlistPosition = playlistPosition ?: 0,
+            playlistPosition = playlistPosition,
             isSingleVideoLoop = isSingleVideoLoop,
-            onPrevClick = { viewModel.selectPlaylist((playlistPosition ?: 0) - 1) },
-            onNextClick = { viewModel.selectPlaylist((playlistPosition ?: 0) + 1) },
+            onPrevClick = { viewModel.selectPlaylist(playlistPosition - 1) },
+            onNextClick = { viewModel.selectPlaylist(playlistPosition + 1) },
             onLoopClick = viewModel::toggleLoopMode,
           )
         }

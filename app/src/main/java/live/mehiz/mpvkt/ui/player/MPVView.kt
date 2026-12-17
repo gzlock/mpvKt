@@ -56,7 +56,12 @@ class MPVView(context: Context, attributes: AttributeSet) : BaseMPVView(context,
   var aid: Int by TrackDelegate("aid")
 
   override fun initOptions() {
+    // gpu-next(libplacebo) 在 Android OpenGL 路径曾因 GL sync 对象泄漏导致播放十几分钟后紫屏
+    // （https://github.com/mpv-player/mpv/issues/12708）。当前 0.2.x 内置 libplacebo v7.399.0 已包含修复
+    // c93aa13，因此恢复 gpu-next 开关；若后续回退到旧 native 库需重新禁用。
     setVo(if (decoderPreferences.gpuNext.get()) "gpu-next" else "gpu")
+    // 0.2.x 的 MPV 构造时会把 pause 置为 true（0.1.x 默认不暂停），这里恢复默认起播即播放。
+    MPVLib.setPropertyBoolean("pause", false)
     MPVLib.setOptionString("profile", "fast")
     MPVLib.setOptionString("hwdec", if (decoderPreferences.tryHWDecoding.get()) "auto" else "no")
 

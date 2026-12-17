@@ -145,7 +145,7 @@ class WebDavClient(private val profile: RemoteProfile) : RemoteClient {
   }
 
   private fun parseHttpDate(value: String): Long = runCatching {
-    HTTP_DATE_FORMAT.get().parse(value)?.time ?: 0L
+    HTTP_DATE_FORMAT.get()?.parse(value)?.time ?: 0L
   }.getOrDefault(0L)
 
   private companion object {

@@ -60,11 +60,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -873,7 +873,7 @@ private fun RemoteProfileEditor(
     ) {
       // 仅在编辑已有存储、且协议支持命令（SFTP/SMB）时显示 Tab 容器；新建时不显示。
       if (showTabs) {
-        TabRow(selectedTabIndex = selectedTab) {
+        PrimaryTabRow(selectedTabIndex = selectedTab) {
           Tab(
             selected = selectedTab == 0,
             onClick = { selectedTab = 0 },

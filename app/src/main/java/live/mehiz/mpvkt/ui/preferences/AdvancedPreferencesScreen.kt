@@ -226,10 +226,13 @@ object AdvancedPreferencesScreen : Screen {
             onClick = {
               scope.launch(Dispatchers.IO) {
                 val deviceInfo = CrashActivity.collectDeviceInfo()
+                val mpvLog = CrashActivity.collectMpvLog(context.applicationContext)
                 val logcat = CrashActivity.collectLogcat()
 
-                clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("text", CrashActivity.concatLogs(deviceInfo, null, logcat))))
-                CrashActivity.shareLogs(deviceInfo, null, logcat, activity)
+                clipboard.setClipEntry(
+                  ClipEntry(ClipData.newPlainText("text", CrashActivity.concatLogs(deviceInfo, null, logcat, mpvLog))),
+                )
+                CrashActivity.shareLogs(deviceInfo, null, logcat, activity, mpvLog)
               }
             },
           )
